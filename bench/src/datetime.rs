@@ -2,7 +2,7 @@ use std::hint::black_box as bb;
 
 use criterion::Criterion;
 
-use jiff::{civil, ToSpan};
+use jiff::{civil, tz::TimeZone, ToSpan};
 
 use crate::{benchmark, convert::ConvertFrom};
 
@@ -11,6 +11,7 @@ pub(super) fn define(c: &mut Criterion) {
     add_years_months_days(c);
     to_timestamp_static(c);
     to_timestamp_tzdb_lookup(c);
+    to_timestamp_utc(c);
 }
 
 /// Measures the time to add a number of days to a civil datetime.
@@ -234,4 +235,38 @@ fn to_timestamp_tzdb_lookup(c: &mut Criterion) {
     }
 
     // The `time` crate doesn't support this.
+}
+
+fn to_timestamp_utc(c: &mut Criterion) {
+    const NAME: &str = "civil_datetime/to_timestamp_utc";
+    const TZNAME: &str = "UTC";
+    const TZ: TimeZone = TimeZone::UTC;
+    const STAMP: i64 = 1719755160;
+    const DATETIME: civil::DateTime =
+        civil::date(2024, 6, 30).at(13, 46, 0, 0);
+
+    benchmark(c, format!("{NAME}/jiff/as_utc_timestamp"), |b| {
+        b.iter(|| {
+            let ts = bb(DATETIME).as_utc_timestamp().unwrap();
+            assert_eq!(ts.as_second(), STAMP);
+        })
+    });
+
+    if jiff::tz::TimeZone::get(TZNAME).is_ok() {
+        benchmark(c, format!("{NAME}/zoneinfo/jiff/in_tz"), |b| {
+            b.iter(|| {
+                let zdt = bb(DATETIME).in_tz(bb(TZNAME)).unwrap();
+                assert_eq!(zdt.timestamp().as_second(), STAMP)
+            })
+        });
+    }
+
+    {
+        benchmark(c, format!("{NAME}/zoneinfo/jiff/to_zoned"), |b| {
+            b.iter(|| {
+                let zdt = bb(DATETIME).to_zoned(bb(TZ)).unwrap();
+                assert_eq!(zdt.timestamp().as_second(), STAMP)
+            })
+        });
+    }
 }
