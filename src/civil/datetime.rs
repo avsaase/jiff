@@ -11,14 +11,14 @@ use crate::{
         temporal::{self, DEFAULT_DATETIME_PARSER},
     },
     shared::util::itime::IDateTime,
-    tz::TimeZone,
+    tz::{Offset, TimeZone},
     util::{
         rangeint::{Composite, RFrom, RInto},
         round::increment,
         t::{self, C},
     },
     zoned::Zoned,
-    RoundMode, SignedDuration, Span, SpanRound, Unit,
+    RoundMode, SignedDuration, Span, SpanRound, Timestamp, Unit,
 };
 
 /// A representation of a civil datetime in the Gregorian calendar.
@@ -1570,6 +1570,12 @@ impl DateTime {
             }
         };
         Ok(Zoned::from_parts(ts, tz, offset, dt))
+    }
+
+    /// Converts a civil datetime to a [`Timestamp`] by intepreting it as in
+    /// the UTC time zone.
+    pub fn as_utc_timestamp(self) -> Result<Timestamp, Error> {
+        Offset::UTC.to_timestamp(self)
     }
 
     /// Add the given span of time to this datetime. If the sum would overflow
